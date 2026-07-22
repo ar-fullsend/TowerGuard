@@ -17,8 +17,15 @@ Companion to [PrivacyGuard](https://github.com/ar-fullsend/PrivacyGuard).
 - Privacy-focused: local processing, no analytics
 
 ## Project Status
-✅ Repository created and scaffolded
-No implementation code written yet — ready for iterative, command-driven development.
+✅ Initial implementation in place:
+- SwiftUI app shell with Map / Towers / Settings tabs
+- `CellTower`, `TowerFilter`, `ServingCellInfo` models
+- `LocationService` (Core Location + heading), `CoreTelephonyService` (radio tech), `OpenCellIDService` (area queries), `TowerStore` (filtering + offline JSON cache + export)
+- MapKit view with per-technology colored markers, filter sheet, tower detail with distance/bearing and a live compass pointer
+- Unit tests for geo math, OpenCellID decoding, and filters
+- XcodeGen `project.yml` — run `xcodegen generate` to produce the Xcode project
+
+Note: raw CID/LAC/signal metrics for the *serving* cell aren't exposed by public iOS APIs; TowerGuard shows what Core Telephony reports (radio technology) and sources tower positions from OpenCellID.
 
 ## Architecture
 - SwiftUI + MapKit (target iOS 17+)
