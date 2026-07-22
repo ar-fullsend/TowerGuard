@@ -25,7 +25,9 @@ Companion to [PrivacyGuard](https://github.com/ar-fullsend/PrivacyGuard).
 - Unit tests for geo math, OpenCellID decoding, and filters
 - XcodeGen `project.yml` — run `xcodegen generate` to produce the Xcode project
 
-Note: raw CID/LAC/signal metrics for the *serving* cell aren't exposed by public iOS APIs; TowerGuard shows what Core Telephony reports (radio technology) and sources tower positions from OpenCellID.
+Note: raw CID/LAC/signal metrics for the *serving* cell aren't exposed by public iOS APIs. TowerGuard works around this two ways:
+- **Automatic estimate** — `ServingCellEstimator` ranks nearby towers by radio technology, home carrier (MCC-MNC set in Settings), distance vs estimated cell range, and sample count, and shows a "likely serving cell" with a confidence level.
+- **Exact identification** — a guided Field Test flow (dial `*3001#12345#*`) lets you enter the MCC/MNC/TAC/Cell ID you see there; TowerGuard resolves the exact tower from cache or OpenCellID's `cell/get` and pins it as your serving cell.
 
 ## Architecture
 - SwiftUI + MapKit (target iOS 17+)

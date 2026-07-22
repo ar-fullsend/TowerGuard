@@ -5,6 +5,8 @@ struct TowerListView: View {
     @EnvironmentObject private var towerStore: TowerStore
     @EnvironmentObject private var locationService: LocationService
     @EnvironmentObject private var telephonyService: CoreTelephonyService
+    @AppStorage("homeNetwork") private var homeNetwork = ""
+    @State private var showManualEntry = false
 
     var body: some View {
         NavigationStack {
@@ -16,6 +18,8 @@ struct TowerListView: View {
                                        value: GeoMath.formattedDistance(location.horizontalAccuracy))
                     }
                 }
+
+                servingCellSection
 
                 Section("Nearby towers") {
                     let towers = towerStore.visibleTowers(near: locationService.location)
@@ -34,7 +38,56 @@ struct TowerListView: View {
             .navigationDestination(for: CellTower.self) { tower in
                 TowerDetailView(tower: tower)
             }
+            .sheet(isPresented: $showManualEntry) {
+                ManualCellEntryView()
+            }
         }
+    }
+
+    /// Identified (exact, from Field Test) or estimated serving cell.
+    @ViewBuilder
+    private var servingCellSection: some View {
+        Section {
+            if let identified = towerStore.identifiedServingTower {
+                NavigationLink(value: identified) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        TowerRow(tower: identified, userLocation: locationService.location)
+                        Text("Identified via Field Test")
+                            .font(.caption2)
+                            .foregroundStyle(.green)
+                    }
+                }
+            } else if let estimate = servingEstimate {
+                NavigationLink(value: estimate.tower) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        TowerRow(tower: estimate.tower, userLocation: locationService.location)
+                        Text("Estimated · \(estimate.confidence.rawValue) confidence")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            } else {
+                Text("Not enough data to estimate your serving tower yet.")
+                    .foregroundStyle(.secondary)
+            }
+            Button("Identify exactly (Field Test)…") { showManualEntry = true }
+                .font(.callout)
+        } header: {
+            Text("Serving cell")
+        } footer: {
+            if towerStore.identifiedServingTower == nil {
+                Text("iOS doesn't expose the serving cell ID, so the estimate ranks nearby towers by technology, network, and distance. Use Field Test entry for an exact match.")
+            }
+        }
+    }
+
+    private var servingEstimate: ServingCellEstimator.Estimate? {
+        guard let location = locationService.location else { return nil }
+        return ServingCellEstimator.estimate(
+            from: towerStore.towers,
+            location: location,
+            technology: telephonyService.servingCell.technology,
+            homeNetwork: homeNetwork.isEmpty ? nil : homeNetwork)
     }
 }
 

@@ -26,6 +26,7 @@ struct OpenCellIDService {
     var session: URLSession = .shared
 
     private static let baseURL = URL(string: "https://opencellid.org/cell/getInArea")!
+    private static let cellGetURL = URL(string: "https://opencellid.org/cell/get")!
 
     /// Fetches cells within the given region (bounding box), newest first.
     func towers(in region: BoundingBox, limit: Int = 200) async throws -> [CellTower] {
@@ -46,6 +47,44 @@ struct OpenCellIDService {
         return try Self.decode(data)
     }
 
+    /// Looks up a single cell by exact identity (e.g. values the user read
+    /// from iOS Field Test mode). Returns nil if OpenCellID doesn't know it.
+    func tower(mcc: Int, mnc: Int, lac: Int, cellID: Int) async throws -> CellTower? {
+        guard !apiKey.isEmpty else { throw ServiceError.missingAPIKey }
+
+        var components = URLComponents(url: Self.cellGetURL, resolvingAgainstBaseURL: false)!
+        components.queryItems = [
+            .init(name: "key", value: apiKey),
+            .init(name: "mcc", value: String(mcc)),
+            .init(name: "mnc", value: String(mnc)),
+            .init(name: "lac", value: String(lac)),
+            .init(name: "cellid", value: String(cellID)),
+            .init(name: "format", value: "json"),
+        ]
+
+        let (data, response) = try await session.data(from: components.url!)
+        if let http = response as? HTTPURLResponse {
+            if http.statusCode == 404 { return nil }
+            guard (200..<300).contains(http.statusCode) else {
+                throw ServiceError.badResponse(http.statusCode)
+            }
+        }
+        return try Self.decodeSingle(data)
+    }
+
+    static func decodeSingle(_ data: Data) throws -> CellTower? {
+        do {
+            let cell = try JSONDecoder().decode(Cell.self, from: data)
+            return cell.tower
+        } catch {
+            // OpenCellID reports "cell not found" as {"error": ...} with 200.
+            if (try? JSONDecoder().decode(APIError.self, from: data)) != nil {
+                return nil
+            }
+            throw ServiceError.decoding(error)
+        }
+    }
+
     static func decode(_ data: Data) throws -> [CellTower] {
         do {
             let payload = try JSONDecoder().decode(Response.self, from: data)
@@ -57,6 +96,10 @@ struct OpenCellIDService {
 
     // MARK: - Wire format
 
+    private struct APIError: Decodable {
+        let error: String
+    }
+
     private struct Response: Decodable {
         let cells: [Cell]
     }
@@ -66,7 +109,7 @@ struct OpenCellIDService {
         let mnc: Int
         let lac: Int
         let cellid: Int
-        let radio: String
+        let radio: String?
         let lat: Double
         let lon: Double
         let range: Double?
@@ -76,7 +119,7 @@ struct OpenCellIDService {
         var tower: CellTower {
             CellTower(
                 mcc: mcc, mnc: mnc, lac: lac, cellID: cellid,
-                technology: RadioTechnology(openCellIDRadio: radio),
+                technology: RadioTechnology(openCellIDRadio: radio ?? ""),
                 latitude: lat, longitude: lon,
                 rangeMeters: range, samples: samples,
                 updatedAt: updated.map { Date(timeIntervalSince1970: $0) }

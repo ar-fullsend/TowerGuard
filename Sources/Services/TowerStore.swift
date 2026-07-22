@@ -10,6 +10,10 @@ final class TowerStore: ObservableObject {
     @Published private(set) var isLoading = false
     @Published var lastError: String?
 
+    /// Cell the user identified exactly via Field Test manual entry.
+    /// Takes precedence over the automatic estimate in the UI.
+    @Published var identifiedServingTower: CellTower?
+
     private let cacheURL: URL
 
     init() {
@@ -44,6 +48,24 @@ final class TowerStore: ObservableObject {
         } catch {
             lastError = error.localizedDescription
         }
+    }
+
+    /// Looks up an exact cell (from Field Test values) and marks it as the
+    /// identified serving tower. Returns whether the cell was found.
+    func identifyServingCell(mcc: Int, mnc: Int, lac: Int, cellID: Int, apiKey: String) async throws -> Bool {
+        // Prefer already-loaded data — works offline.
+        let id = "\(mcc)-\(mnc)-\(lac)-\(cellID)"
+        if let cached = towers.first(where: { $0.id == id }) {
+            identifiedServingTower = cached
+            return true
+        }
+        let service = OpenCellIDService(apiKey: apiKey)
+        guard let tower = try await service.tower(mcc: mcc, mnc: mnc, lac: lac, cellID: cellID) else {
+            return false
+        }
+        merge([tower])
+        identifiedServingTower = tower
+        return true
     }
 
     /// Merges new towers, replacing stale entries for the same cell.

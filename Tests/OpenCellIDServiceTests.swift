@@ -31,6 +31,21 @@ final class OpenCellIDServiceTests: XCTestCase {
         XCTAssertNil(towers.first?.updatedAt)
     }
 
+    func testDecodeSingleCell() throws {
+        let json = """
+        {"mcc":310,"mnc":260,"lac":1234,"cellid":56789,"radio":"LTE",
+         "lat":37.33,"lon":-122.03,"range":1500,"samples":10}
+        """.data(using: .utf8)!
+        let tower = try OpenCellIDService.decodeSingle(json)
+        XCTAssertEqual(tower?.cellID, 56789)
+        XCTAssertEqual(tower?.technology, .lte)
+    }
+
+    func testDecodeSingleCellNotFoundError() throws {
+        let json = #"{"error":"cell not found"}"#.data(using: .utf8)!
+        XCTAssertNil(try OpenCellIDService.decodeSingle(json))
+    }
+
     func testBoundingBoxAroundCenter() {
         let box = BoundingBox(center: CLLocationCoordinate2D(latitude: 40, longitude: -74),
                               spanMeters: 2_000)

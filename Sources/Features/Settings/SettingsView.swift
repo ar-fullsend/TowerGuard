@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject private var towerStore: TowerStore
     @AppStorage("openCellIDAPIKey") private var apiKey = ""
+    @AppStorage("homeNetwork") private var homeNetwork = ""
     @State private var showClearConfirm = false
     @State private var exportURL: URL?
 
@@ -17,6 +18,19 @@ struct SettingsView: View {
                     Text("Data source")
                 } footer: {
                     Text("Get a free key at opencellid.org. Tower data is only requested when you tap refresh, and your key is stored locally on this device.")
+                }
+
+                Section {
+                    Picker("Home network", selection: $homeNetwork) {
+                        Text("Not set").tag("")
+                        ForEach(towerStore.availableNetworks, id: \.self) { network in
+                            Text(network).tag(network)
+                        }
+                    }
+                } header: {
+                    Text("Carrier")
+                } footer: {
+                    Text("Your carrier's MCC-MNC (visible in Field Test, or pick from loaded data). Used to improve the serving-cell estimate; stays on this device.")
                 }
 
                 Section("Offline data") {
